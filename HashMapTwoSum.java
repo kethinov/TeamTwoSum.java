@@ -8,7 +8,7 @@ import java.util.Map;
  *
  * @author Tyler Orsini
  * @author Sean Daugherty
- * @version 2026-11-25
+ * @version 2026-12-14
  */
 
 public class HashMapTwoSum implements TwoSum {
@@ -21,14 +21,16 @@ public class HashMapTwoSum implements TwoSum {
 
     // Returns two values from nums that sum to target, or null if none exist.
     // For each element, checks whether its complement (target - nums[i]) has already been seen. Storing after the lookup prevents an element from matching itself.
+    // The complement is computed as a long so it can't overflow. If it is outside the int range, no int in the map can match it.
 
     public static int[] twoSum(int[] nums, int target) {
         Map<Integer, Integer> seen = new HashMap<>();
 
         for (int i = 0; i < nums.length; i++) {
-            int complement = target - nums[i]; // value needed to complete the pair
-            if (seen.containsKey(complement)) {
-                return new int[] { complement, nums[i] };
+            long complement = (long) target - nums[i]; // value needed to complete the pair
+            if (complement >= Integer.MIN_VALUE && complement <= Integer.MAX_VALUE
+                    && seen.containsKey((int) complement)) {
+                return new int[] { (int) complement, nums[i] };
             }
             seen.put(nums[i], i); // store after lookup to avoid self-match
         }

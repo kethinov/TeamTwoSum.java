@@ -4,7 +4,7 @@
  *
  * @author Anthony Caldera
  * @author Aya Dei
- * @version 2026-11-23
+ * @version 2026-12-14
  */
 public class BruteForceTwoSum implements TwoSum {
     public int[] findPair(int[] nums, int target) {
@@ -14,7 +14,9 @@ public class BruteForceTwoSum implements TwoSum {
             // Starting at i + 1 means no element is paired with itself and no pair is checked twice.
             for (int j = i + 1; j < nums.length; j++) {
                 // Returns the first pair of numbers that add up to the target.
-                if ((nums[i] + nums[j]) == target) {
+                // Add as longs so two large ints can't overflow and wrap around to the target.
+                long sum = (long) nums[i] + nums[j];
+                if (sum == target) {
                     return new int[] {nums[i], nums[j]};
                 }
             }

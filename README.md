@@ -28,7 +28,7 @@ Sorting takes O(n log n) time, and the two-pointer scan takes O(n) time, so the 
 
 ## Testing
 
-The implementation passed seven preliminary checks, including duplicate values, negative numbers, and inputs with no matching pair. All three approaches now pass the team’s 16 shared test cases in `TwoSumTest.java`, which also benchmarks each one on inputs of up to 1,000,000 numbers. To run them against a solution:
+The implementation passed seven preliminary checks, including duplicate values, negative numbers, and inputs with no matching pair. All three approaches now pass the team’s 21 shared test cases in `TwoSumTest.java`, including cases with `Integer.MAX_VALUE` and `Integer.MIN_VALUE` that check for integer overflow. The test suite also benchmarks each approach on inputs of up to 1,000,000 numbers. It times each size 15 times and reports the median, mean, standard deviation, and minimum, along with how much memory one call allocates. To run them against a solution:
 
 ```bash
 javac *.java

@@ -1,3 +1,4 @@
+import java.lang.management.ManagementFactory;
 import java.util.Arrays;
 import java.util.Random;
 
@@ -12,6 +13,7 @@ import java.util.Random;
 public class TwoSumTest {
     static final int[] BENCHMARK_SIZES = {1_000, 10_000, 100_000, 1_000_000};
     static final double TIME_LIMIT_MS = 100;
+    static final int TIMED_RUNS = 15;
 
     static TwoSum solution;
     static int passed = 0;
@@ -37,6 +39,8 @@ public class TwoSumTest {
         expectPair("zeros", new int[] {0, 4, 3, 0}, 0);
         expectPair("several valid pairs (any one is fine)", new int[] {1, 9, 2, 8, 3, 7}, 10);
         expectPair("large input, pair at the end", largeEvenArray(), 39994);
+        expectPair("Integer.MAX_VALUE and Integer.MIN_VALUE", new int[] {Integer.MAX_VALUE, 3, Integer.MIN_VALUE}, -1);
+        expectPair("pair summing to Integer.MAX_VALUE", new int[] {5, Integer.MAX_VALUE - 1, 1}, Integer.MAX_VALUE);
 
         // No pair should be found
         expectNone("no pair exists", new int[] {1, 2, 3}, 100);
@@ -45,6 +49,11 @@ public class TwoSumTest {
         expectNone("can't use the same element twice", new int[] {5, 1, 2}, 10);
         expectNone("large input, no pair", largeEvenArray(), 1);
 
+        // Integer overflow: in int arithmetic these sums wrap around to the target, but their real sums don't match it
+        expectNone("Integer.MAX_VALUE + 1 doesn't wrap to Integer.MIN_VALUE", new int[] {Integer.MAX_VALUE, 1}, Integer.MIN_VALUE);
+        expectNone("two Integer.MAX_VALUEs don't wrap to -2", new int[] {Integer.MAX_VALUE, Integer.MAX_VALUE}, -2);
+        expectNone("two Integer.MIN_VALUEs don't wrap to 0", new int[] {Integer.MIN_VALUE, Integer.MIN_VALUE}, 0);
+
         System.out.printf("%n%d passed, %d failed%n", passed, failed);
 
         benchmark();
@@ -52,9 +61,10 @@ public class TwoSumTest {
     }
 
     // Times findPair on shuffled even numbers with an odd target. No pair can exist, so every algorithm does its full amount of work (the worst case).
+    // Each size is timed TIMED_RUNS times. The median, mean, sample standard deviation, and minimum are reported, along with the memory one call allocates.
     static void benchmark() {
-        System.out.println("\nBenchmark (worst case: no pair exists, shuffled input)");
-        System.out.printf("%12s  %12s%n", "n", "best time");
+        System.out.printf("%nBenchmark (worst case: no pair exists, shuffled input, %d timed runs per size)%n", TIMED_RUNS);
+        System.out.printf("%12s  %12s  %12s  %12s  %12s  %14s%n", "n", "median", "mean", "std dev", "min", "allocated");
         try {
             // Java speeds code up as it runs, so run it for a second before timing anything
             int[] warmup = randomEvenArray(10_000);
@@ -64,16 +74,26 @@ public class TwoSumTest {
             double previous = 0;
             for (int n : BENCHMARK_SIZES) {
                 if (previous > TIME_LIMIT_MS) {
-                    System.out.printf("%,12d  skipped (previous size took over %,.0f ms)%n", n, TIME_LIMIT_MS);
+                    System.out.printf("%,12d  skipped (previous size's median took over %,.0f ms)%n", n, TIME_LIMIT_MS);
                     continue;
                 }
                 int[] nums = randomEvenArray(n);
-                double best = time(nums);
-                for (int run = 1; run < 5 && best < TIME_LIMIT_MS; run++) { // best of 5 smooths out noise
-                    best = Math.min(best, time(nums));
-                }
-                System.out.printf("%,12d  %10.3f ms%n", n, best);
-                previous = best;
+                double[] times = new double[TIMED_RUNS];
+                for (int run = 0; run < TIMED_RUNS; run++) times[run] = time(nums);
+                long bytes = allocatedBytes(nums);
+
+                Arrays.sort(times);
+                double median = (times[(TIMED_RUNS - 1) / 2] + times[TIMED_RUNS / 2]) / 2;
+                double mean = 0;
+                for (double t : times) mean += t;
+                mean /= TIMED_RUNS;
+                double squares = 0;
+                for (double t : times) squares += (t - mean) * (t - mean);
+                double stdDev = Math.sqrt(squares / (TIMED_RUNS - 1));
+
+                System.out.printf("%,12d  %9.3f ms  %9.3f ms  %9.3f ms  %9.3f ms  %,11.1f KB%n",
+                        n, median, mean, stdDev, times[0], bytes / 1024.0);
+                previous = median;
             }
         } catch (Throwable t) {
             System.out.println("Benchmark crashed: " + t);
@@ -87,6 +107,17 @@ public class TwoSumTest {
         long elapsed = System.nanoTime() - start;
         if (result != null) sink += result.length;
         return elapsed / 1_000_000.0;
+    }
+
+    // Bytes of heap memory one findPair call allocates on this thread, including memory that is later garbage collected
+    static long allocatedBytes(int[] nums) {
+        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+        int target = 2 * nums.length - 1;
+        long before = threads.getCurrentThreadAllocatedBytes();
+        int[] result = solution.findPair(nums, target);
+        long after = threads.getCurrentThreadAllocatedBytes();
+        if (result != null) sink += result.length;
+        return after - before;
     }
 
     // {0, 2, 4, ..., 2(n-1)} in a random order. The fixed seed gives every team the same data.
@@ -108,7 +139,7 @@ public class TwoSumTest {
             int[] result = solution.findPair(nums, target);
             if (result == null) fail("returned null, but a pair exists");
             if (result.length != 2) fail("expected 2 values, got " + result.length);
-            if (result[0] + result[1] != target) {
+            if ((long) result[0] + result[1] != target) { // long, so an overflowing pair can't pass
                 fail(result[0] + " + " + result[1] + " does not equal " + target);
             }
             if (!inArray(nums, result[0], result[1])) {
